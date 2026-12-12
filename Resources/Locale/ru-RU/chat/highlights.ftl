@@ -1,3 +1,41 @@
+#Goob start
+#Central Command
+highlights-nanotrasen-representative = Представитель NanoTrasen, Представитель
+highlights-blueshield-officer = Офицер Синего Щита, Синий Щит, "ОСЩ", Мостик, Командование
+
+
+# Command
+highlights-head-of-personnel = Глава Персонала, "ГП", "ХОП", Сервис, Мостик, Командование
+highlights-chief-engineer = Старший инженер, "СИ", Атмос, Атмосия, Атмосферный, Инженер, Инженерия, Инженерный, Мостик, Командование
+highlights-chief-medical-officer = Главный врач, "ГВ", "СМО", Доктор, "Док", "Медик", Медбей, "Мед", Медицинский, Химик, "Химка", Химия, Химическая лаборатория, Мостик, Командование
+highlights-head-of-security = Глава Службы безопасности, "ГСБ", "ХОС", Служба безопасности, СБшник,  Бриг, "СБ", "КЗ", "Перма", Пермабриг, Мостик, Командование
+highlights-quartermaster = Квартирмейстер, "КМ", "Карго", Каргония, Мостик, Командование
+highlights-research-director = Научный Руководитель, "НР", "РД", Научный, "Ученый", "Ученые", "РНД", Робототехника, "Робо", Мостик, Командование
+#Goob end
+
+# Security
+highlights-security-cadet = Кадет, Офицер Службы безопасности, Офицер, Служба Безопасности, Бриг, "СБ", "КЗ"
+highlights-security-officer = Офицер, Служба Безопасности, Бриг, "СБ", "КЗ"
+
+# Cargo
+highlights-cargo-technician = Грузчик, Почтальон, Карго, Каргония
+highlights-salvage-specialist = Утилизатор, "Утиль", Шахтер, Лаваленд, "Карго", Каргония
+
+# Engineering
+highlights-atmospheric-technician = Атмосферный техник, Атмос, Атмос техник, Атмосия, Инженер, Инженерный, "Инж"
+highlights-station-engineer = Станционный Инженер, Инженер, Инженерия
+
+# Medical
+highlights-medical-doctor = Психолог, Доктор, "Док", "Медик", Медбей, "Мед", Медицинский
+highlights-medical-intern = Интерн, Доктор, "Док", Медбей, "Мед", "Медик", Медицинский
+
+# Science
+
+# Civilian
+highlights-service-worker = Сервисный работник
+
+# Station-specific
+
 # Goob start
 # Central Command
 # Command

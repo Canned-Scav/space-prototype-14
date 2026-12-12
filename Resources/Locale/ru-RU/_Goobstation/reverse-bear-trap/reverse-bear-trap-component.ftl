@@ -4,6 +4,8 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+
+
 reverse-bear-trap-component-target-self = Вы начинаете надевать капкан на голову.
 reverse-bear-trap-component-start-cuffing-observer = { $user } надевает капкан на { $target }!
 reverse-bear-trap-component-start-cuffing-target = Вы начинаете надевать капкан на { $targetName }.
