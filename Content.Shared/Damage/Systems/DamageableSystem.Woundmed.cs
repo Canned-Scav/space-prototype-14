@@ -1,5 +1,5 @@
 using System.Linq;
-using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared.FixedPoint;
 using Content.Shared._Shitmed.Body;
 using Content.Shared._Shitmed.Body.Part;
 using Content.Shared._Shitmed.Damage;
@@ -283,6 +283,7 @@ public sealed partial class DamageableSystem
             var partDamageDict = ApplySplitDamageBehaviors(splitDamageBehavior, adjustedDamage, targettedParts);
             var appliedDamage = new DamageSpecifier();
             var surplusHealing = new DamageSpecifier();
+            TargetBodyPart hitParts = 0; // CorvaxGoob-LogHitPart
 
             foreach (var pair in partDamageDict)
             {
@@ -302,7 +303,10 @@ public sealed partial class DamageableSystem
                 );
 
                 if (partDamageResult != null && !partDamageResult.Empty)
+                {
                     appliedDamage += partDamageResult;
+                    hitParts |= _body.GetTargetBodyPart(part.Comp1); // CorvaxGoob-LogHitPart
+                }
 
                 /*
                     Why this ugly shitcode? Its so that we can track chems and other sorts of healing surpluses.
@@ -324,6 +328,11 @@ public sealed partial class DamageableSystem
             }
 
             totalAppliedDamage = appliedDamage;
+
+            // CorvaxGoob-LogHitPart-Start
+            if (hitParts != 0) 
+                totalAppliedDamage.HitPart = hitParts;
+            // CorvaxGoob-LogHitPart-End
         }
         else
         {
@@ -379,6 +388,7 @@ public sealed partial class DamageableSystem
             var appliedDamage = new DamageSpecifier();
             var surplusHealing = new DamageSpecifier();
             var damagePerPart = adjustedDamage / chosenTargets.Count;
+            TargetBodyPart hitParts = 0; // CorvaxGoob-LogHitPart
 
             foreach (var chosenTarget in chosenTargets)
             {
@@ -388,10 +398,11 @@ public sealed partial class DamageableSystem
                 var modifiedDamage = damagePerPart + surplusHealing;
                 var partDamageResult = ChangeDamage((chosenTarget.Id, partDamageable), modifiedDamage, ignoreResistances,
                     interruptsDoAfters, origin, ignoreBlockers: ignoreBlockers);
-                    
+
                 if (partDamageResult != null && !partDamageResult.Empty)
                 {
                     appliedDamage += partDamageResult;
+                    hitParts |= _body.GetTargetBodyPart(chosenTarget.Component); // CorvaxGoob-LogHitPart
 
                     foreach (var (type, requested) in modifiedDamage.DamageDict)
                     {
@@ -404,8 +415,13 @@ public sealed partial class DamageableSystem
                     }
                 }
             }
-            
+
             totalAppliedDamage = appliedDamage;
+
+            // CorvaxGoob-LogHitPart-Start
+            if (hitParts != 0)
+                totalAppliedDamage.HitPart = hitParts;
+            // CorvaxGoob-LogHitPart-End
             // scav edit end
         }
 
@@ -504,6 +520,8 @@ public sealed partial class DamageableSystem
             totalDamage += appliedRegularDamage;
         if (appliedVitalDamage is not null)
             totalDamage += appliedVitalDamage;
+
+        totalDamage.HitPart = appliedRegularDamage?.HitPart; // CorvaxGoob-LogHitPart
 
         if (!_damageableQuery.TryComp(body, out var damageableComp))
         {

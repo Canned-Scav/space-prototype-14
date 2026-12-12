@@ -1,7 +1,7 @@
 using Content.Goobstation.Common.Projectiles;
 using Content.Shared._ES.Camera;
 using Content.Goobstation.Common.Weapons.Penetration;
-using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared.FixedPoint;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Camera;
@@ -195,7 +195,7 @@ public sealed class PredictedProjectileSystem : EntitySystem
 
             _adminLogger.Add(LogType.BulletHit,
                 LogImpact.Medium,
-                $"Projectile {ToPrettyString(uid):projectile} shot by {ToPrettyString(component.Shooter!.Value):user} hit {otherName:target} and dealt {damage:damage} damage");
+                $"Projectile {ToPrettyString(uid):projectile} shot by {ToPrettyString(component.Shooter!.Value):user} hit {otherName:target} and dealt {damage:damage} damage to {(damage.HitPart?.ToString() ?? "none"):part}"); // CorvaxGoob-LogHitPart-Edit
 
             component.ProjectileSpent = !TryPenetrate((uid, component), damage, damageRequired, target); // Goob
         }

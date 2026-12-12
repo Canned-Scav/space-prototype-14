@@ -4,7 +4,7 @@
   id: CatEars
   bodyPart: Special
   markingCategory: Special
-  speciesRestriction: [Human] # CorvaxGoob-Sponsors
+  speciesRestriction: [Human, Dwarf] # CorvaxGoob-Sponsors
   sponsorOnly: false # CorvaxGoob-Sponsors
   coloring:
     default:
@@ -28,7 +28,7 @@
   id: CatTail
   bodyPart: Tail
   markingCategory: Tail
-  speciesRestriction: [Human]
+  speciesRestriction: [Human, Dwarf]
   sponsorOnly: false # CorvaxGoob-Sponsors
   coloring:
     default:

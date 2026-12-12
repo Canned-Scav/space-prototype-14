@@ -129,6 +129,38 @@
     needsPower: false
     powerLoad: 250
   - type: FaxMachine
+    storePrintouts: true
+    outputSlots:
+    - name: fax-machine-output-slot-1
+      insertOnInteract: false
+      insertSound: null
+      ejectSound: /Audio/Machines/tray_eject.ogg
+      whitelist:
+        components: [Paper]
+    - name: fax-machine-output-slot-2
+      insertOnInteract: false
+      insertSound: null
+      ejectSound: /Audio/Machines/tray_eject.ogg
+      whitelist:
+        components: [Paper]
+    - name: fax-machine-output-slot-3
+      insertOnInteract: false
+      insertSound: null
+      ejectSound: /Audio/Machines/tray_eject.ogg
+      whitelist:
+        components: [Paper]
+    - name: fax-machine-output-slot-4
+      insertOnInteract: false
+      insertSound: null
+      ejectSound: /Audio/Machines/tray_eject.ogg
+      whitelist:
+        components: [Paper]
+    - name: fax-machine-output-slot-5
+      insertOnInteract: false
+      insertSound: null
+      ejectSound: /Audio/Machines/tray_eject.ogg
+      whitelist:
+        components: [Paper]
     paperSlot:
       insertSound: /Audio/Machines/scanning.ogg
       ejectSound: /Audio/Machines/tray_eject.ogg
@@ -180,7 +212,7 @@
   - type: MultiHandedItem
 
 - type: entity
-  name: CentComm official handheld fax
+  name: Centcomm Official handheld fax
   parent: HandheldFax
   id: HandheldFaxOfficial
   suffix: CentComm Official
@@ -199,6 +231,33 @@
       path: /Audio/_Goobstation/Misc/phone_ring.ogg
   - type: Sprite
     sprite: _Goobstation/Objects/Tools/official_fax.rsi
+    drawdepth: SmallObjects
+    layers:
+    - state: icon
+      map: [ "enum.FaxMachineVisuals.VisualState" ]
+    - state: scanner
+      shader: unshaded
+
+- type: entity
+  name: NTR handheld fax
+  parent: HandheldFax
+  id: HandheldFaxNTR
+  suffix: CentComm Official
+  components:
+  - type: FaxMachine
+    name: "CentComm Official"
+  - type: Item
+    size: Normal
+    sprite: _Goobstation/Objects/Tools/official_fax.rsi
+  - type: Prayable
+    sentMessage: prayer-popup-notify-centcom-sent
+    notificationPrefix: prayer-chat-notify-centcom
+    verb: prayer-verbs-call
+    verbImage: null
+    notificationSound:
+      path: /Audio/_Goobstation/Misc/phone_ring.ogg
+  - type: Sprite
+    sprite: _Goobstation/Objects/Tools/NTR_fax.rsi
     drawdepth: SmallObjects
     layers:
     - state: icon
