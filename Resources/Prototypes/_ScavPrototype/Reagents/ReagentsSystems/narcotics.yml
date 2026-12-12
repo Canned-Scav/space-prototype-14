@@ -67,7 +67,7 @@
             Poison: 0.15
           groups:
             Airloss: 0.15
-      - !type:MovespeedModifier
+      - !type:MovementSpeedModifier
         walkSpeedModifier: 0.9
         sprintSpeedModifier: 0.9
         conditions:
@@ -182,7 +182,7 @@
         damage:
           types:
             Asphyxiation: 0.75
-      - !type:MovespeedModifier
+      - !type:MovementSpeedModifier
         walkSpeedModifier: 0.9
         sprintSpeedModifier: 0.9
         conditions:
@@ -295,7 +295,7 @@
             Poison: 0.25
           groups:
             Airloss: 0.25
-      - !type:MovespeedModifier
+      - !type:MovementSpeedModifier
         walkSpeedModifier: 0.85
         sprintSpeedModifier: 0.85
         conditions:
@@ -466,7 +466,7 @@
         damage:
           types:
             Asphyxiation: 1
-      - !type:MovespeedModifier
+      - !type:MovementSpeedModifier
         walkSpeedModifier: 0.9
         sprintSpeedModifier: 0.9
         conditions:
@@ -581,7 +581,7 @@
             Poison: 0.75
           groups:
             Airloss: 0.75
-      - !type:MovespeedModifier
+      - !type:MovementSpeedModifier
         walkSpeedModifier: 0.75
         sprintSpeedModifier: 0.75
         conditions:
@@ -749,7 +749,7 @@
         damage:
           types:
             Asphyxiation: 1.25
-      - !type:MovespeedModifier
+      - !type:MovementSpeedModifier
         walkSpeedModifier: 0.8
         sprintSpeedModifier: 0.8
         conditions:

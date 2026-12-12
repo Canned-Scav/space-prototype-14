@@ -17,7 +17,7 @@
         visualType: Medium
         messages: [ "sleeptoxin-effect-paralysis" ]
         probability: 0.15
-      - !type:MovespeedModifier
+      - !type:MovementSpeedModifier
         walkSpeedModifier: 0.45
         sprintSpeedModifier: 0.45
       - !type:ModifyStatusEffect
