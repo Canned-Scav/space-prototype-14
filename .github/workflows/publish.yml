@@ -5,13 +5,13 @@ name: Publish
 concurrency:
   group: publish
   cancel-in-progress: true
-
 on:
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    environment: publish
     steps:
     - name: Fail if we are attempting to run on the master branch
       if: ${{GITHUB.REF_NAME == 'master' && github.repository == 'space-wizards/space-station-14'}}
