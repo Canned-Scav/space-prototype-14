@@ -16,7 +16,7 @@ RELEASE_DIR = "release"
 # CONFIGURATION PARAMETERS
 # Forks should change these to publish to their own infrastructure.
 #
-ROBUST_CDN_URL = "http://5.83.140.227/"
+ROBUST_CDN_URL = "http://5.231.254.227/"
 
 def get_publish_token() -> str:
     try:
