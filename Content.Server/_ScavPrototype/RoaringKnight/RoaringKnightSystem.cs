@@ -45,8 +45,10 @@ public sealed class RoaringKnightSystem : EntitySystem
     [Dependency] private readonly SharedColorFlashEffectSystem _flash = default!;
 
     private const int MaxObstaclesPerBlink = 3;
-    private static readonly KnightMove[] Opening = [Stars, Swords, Split, Corridor, Cross, Blink, Cross];
-    private static readonly KnightMove[] Assault = [Blink, Flurry, Corridor, Stars, Cross, Split, Swords, Flurry];
+    private static readonly KnightMove[] Opening =
+        [Stars, Swords, Split, Corridor, Cross, Starfall, Fault, Wheel, Encircle, Flurry, RedStars, Shatter, Volley, Barrage];
+    private static readonly KnightMove[] Assault =
+        [Blink, Barrage, Wheel, Encircle, RedStars, Shatter, Volley, Fault, Starfall, Flurry, Corridor, Split, Cross, Swords, Stars];
     private readonly HashSet<Entity<ActorComponent>> _nearby = new();
     private readonly List<KnightHazard> _hazards = new();
 
@@ -147,16 +149,21 @@ public sealed class RoaringKnightSystem : EntitySystem
         var range = boss.Move == Dormant ? RoaringKnightComponent.WakeRange : RoaringKnightComponent.FightRange;
         _nearby.Clear();
         _lookup.GetEntitiesInRange(origin, range, _nearby, LookupFlags.Uncontained);
-        KnightPatterns.Sample(boss, time, _hazards);
-
-        // Keep the original opponent even when a door closes or they outrun the local attack radius.
+        // The lock follows the living actor, including transfers to another shuttle or map.
         Vector2? target = null;
         if (brain.Target is { } locked && HasComp<ActorComponent>(locked) && _mobs.IsAlive(locked)
-            && Transform(locked).MapID == origin.MapId && Transform(locked).GridUid == Transform(uid).GridUid)
+            && Transform(locked).MapID != MapId.Nullspace)
             target = Vector2.Transform(_transform.GetWorldPosition(locked), inverse);
         else
             brain.Target = null;
 
+        if (target is { } sample && time >= KnightPatterns.NextLockTime(boss.Move, boss.FollowupAims.Length))
+        {
+            boss.FollowupAims = [.. boss.FollowupAims, sample];
+            Dirty(uid, boss);
+        }
+
+        KnightPatterns.Sample(boss, time, _hazards);
         var visible = false;
         EntityUid? candidate = null;
         Vector2? nearest = null;
@@ -186,8 +193,14 @@ public sealed class RoaringKnightSystem : EntitySystem
                 if (!hazard.Hits(local))
                     continue;
 
-                var damage = hazard.Effect is KnightEffect.Cut or KnightEffect.Blade
-                    ? brain.CutDamage : brain.ProjectileDamage;
+                var damage = boss.Move switch
+                {
+                    Vortex => brain.VortexDamage,
+                    Finish or Blackout => brain.FinisherDamage,
+                    _ when hazard.Effect is KnightEffect.Cut or KnightEffect.Blade
+                        or KnightEffect.ClosingBlade or KnightEffect.Skewer => brain.CutDamage,
+                    _ => brain.ProjectileDamage,
+                };
                 brain.HitCooldown[player] = now + TimeSpan.FromSeconds(0.75);
                 if (_damage.TryChangeDamage(player, damage, origin: uid, targetPart: TargetBodyPart.All, canMiss: false))
                 {
@@ -216,6 +229,7 @@ public sealed class RoaringKnightSystem : EntitySystem
                 boss.Phase = 1;
                 boss.Sequence = 0;
                 brain.HitCooldown.Clear();
+                brain.UsedMoves.Clear();
                 brain.ResumeVortex = false;
                 _damage.SetAllDamage(uid, FixedPoint2.Zero);
                 Start(ent, Dormant, Vector2.Zero);
@@ -230,6 +244,9 @@ public sealed class RoaringKnightSystem : EntitySystem
             return;
         }
 
+        if (brain.Target is { } opponent && HandlePursuit(ent, opponent, target.Value, visible))
+            return;
+
         Trigger(ent, time, target.Value);
         var finished = time >= KnightPatterns.Duration(boss.Move);
         if (boss.Move == Vortex && (!visible || target.Value.LengthSquared() > 81) && now >= brain.NextPursuit)
@@ -241,7 +258,7 @@ public sealed class RoaringKnightSystem : EntitySystem
         }
 
         // Low obstacles such as tables block the knight's body but not line of sight.
-        if (boss.Move is not (Awaken or Enrage or Blink or Vortex or Finish or Recover)
+        if (boss.Move is not (Awaken or Enrage or Blink or Vortex or Finish or Blackout or Recover)
             && now >= brain.NextPursuit
             && (!visible || target.Value.LengthSquared() > (finished ? 36 : 64)
                 || finished && BreachableObstacles(uid, brain.Target).Any()))
@@ -253,50 +270,113 @@ public sealed class RoaringKnightSystem : EntitySystem
         if (!finished)
             return;
 
-        var moves = boss.Phase == 1 ? Opening : Assault;
         var next = boss.Move switch
         {
             Blink when brain.ResumeVortex => Vortex,
             Vortex => Finish,
-            Finish => Recover,
-            _ => moves[boss.Sequence++ % moves.Length],
+            Finish => Blackout,
+            Blackout => Recover,
+            _ => NextAttack(boss, brain),
         };
 
         Start(ent, next, target.Value);
     }
 
+    private static KnightMove NextAttack(RoaringKnightComponent boss, RoaringKnightBrainComponent brain)
+    {
+        var moves = boss.Phase == 1 ? Opening : Assault;
+        // A fast damage burst can skip most of the opening. Use the vulnerable
+        // phase after the finale to show missing attacks before repeating any.
+        if (boss.Phase == 3)
+        {
+            foreach (var move in moves)
+            {
+                if (move != Blink && brain.UsedMoves.Add(move))
+                {
+                    boss.Sequence++;
+                    return move;
+                }
+            }
+        }
+
+        var next = moves[boss.Sequence++ % moves.Length];
+        brain.UsedMoves.Add(next);
+        return next;
+    }
+
+    private bool HandlePursuit(Entity<RoaringKnightComponent, RoaringKnightBrainComponent> ent,
+        EntityUid player, Vector2 target, bool visible)
+    {
+        var (uid, boss, brain) = ent;
+        var now = _timing.CurTime;
+        var distance = target.Length();
+        var switchedMap = Transform(player).MapID != Transform(uid).MapID;
+        var switchedGrid = Transform(player).GridUid != Transform(uid).GridUid;
+        if (boss.Move == Pursuit)
+        {
+            if (visible && distance <= RoaringKnightComponent.WakeRange || now >= brain.PursuitAt)
+            {
+                Start(ent, Blink, target);
+                return true;
+            }
+
+            if (brain.Cue == 0 && brain.PursuitAt - now <= TimeSpan.FromSeconds(1.25))
+            {
+                Play(player, "stretch", -6, 0.75f);
+                _popup.PopupEntity(Loc.GetString("roaring-knight-pursuit"), player, player, PopupType.MediumCaution);
+                brain.Cue++;
+            }
+            return true;
+        }
+
+        // A fast escape during a short blink's wind-up can still earn a head start.
+        if (boss.Move == Blink && (brain.DistantBlink || brain.Cue != 0))
+            return false;
+        if (!switchedMap && !(switchedGrid && !visible) && distance < 9.5f)
+            return false;
+
+        brain.ResumeVortex |= boss.Move == Vortex;
+        var delay = switchedMap ? 12f : switchedGrid ? 10f : Math.Clamp(6f + (distance - 10) * 0.2f, 6f, 12f);
+        brain.PursuitAt = now + TimeSpan.FromSeconds(delay);
+        Start(ent, Pursuit, Vector2.Zero);
+        return true;
+    }
+
     private void Start(Entity<RoaringKnightComponent, RoaringKnightBrainComponent> ent, KnightMove move, Vector2 aim)
     {
         var (uid, boss, brain) = ent;
+        brain.DistantBlink = move == Blink && boss.Move == Pursuit;
         boss.Move = move;
         boss.Started = _timing.CurTime;
         boss.Aim = aim;
+        boss.FollowupAims = [];
         brain.Cue = 0;
         Dirty(uid, boss);
 
         switch (move)
         {
             case Awaken:
+                boss.Encounter++;
                 Play(uid, "stretch", -4, 0.75f);
                 break;
             case Enrage:
                 _popup.PopupEntity(Loc.GetString("roaring-knight-enrage"), uid, PopupType.LargeCaution);
                 Play(uid, "drawpower");
                 break;
-            case Stars:
+            case Stars or Starfall or RedStars:
                 Play(uid, "beam");
                 break;
-            case Swords:
+            case Swords or Encircle or Volley:
                 Play(uid, "pulse");
                 break;
-            case Corridor:
+            case Corridor or Wheel:
                 Play(uid, "jump_quick");
                 break;
             case Blink:
                 brain.NextPursuit = _timing.CurTime + TimeSpan.FromSeconds(2);
                 Play(uid, "teleport", -5, 0.5f);
                 break;
-            case Split or Cross or Flurry:
+            case Split or Fault or Shatter or Cross or Flurry or Barrage or Blackout:
                 Play(uid, "rotatingslash_line");
                 break;
             case Vortex:
@@ -324,7 +404,8 @@ public sealed class RoaringKnightSystem : EntitySystem
         {
             case Blink when brain.Cue == 0 && time >= 0.45f:
                 BreachPath(uid, brain);
-                BlinkToTarget(uid, target, boss.Sequence);
+                if (brain.Target is { } opponent)
+                    BlinkToTarget(uid, opponent, boss.Sequence);
                 Play(uid, "puff");
                 break;
             case Awaken when brain.Cue == 0 && time >= 2.75f:
@@ -334,37 +415,57 @@ public sealed class RoaringKnightSystem : EntitySystem
             case Finish when brain.Cue == 0 && time >= KnightPatterns.FinalCutTime:
                 Play(uid, "cut");
                 break;
-            case Stars when brain.Cue == 0 && time >= 3.25f:
+            case Blackout when brain.Cue == 0 && time >= KnightPatterns.BlackoutHit:
+                Play(uid, "sweep", -1);
+                break;
+            case Cross or Flurry or Barrage:
+                var cues = KnightPatterns.BarrageSwings * 2 - (boss.Move == Barrage ? 0 : 2);
+                if (brain.Cue > cues)
+                    return;
+                var strike = brain.Cue % 2 == 0;
+                var beat = (brain.Cue + 1) / 2;
+                if (time < beat * KnightPatterns.SlashInterval + (strike ? KnightPatterns.CutTime : 0))
+                    return;
+                if (!strike)
+                {
+                    // Track only between swings. Once the red fan appears the player can dodge it.
+                    boss.Aim = target;
+                    Dirty(uid, boss);
+                }
+                Play(uid, !strike ? "rotatingslash_line" : beat == KnightPatterns.BarrageSwings ? "cut2" : "cut");
+                break;
+            case Stars or Starfall or RedStars when brain.Cue == 0 && time >= 3.25f:
                 Play(uid, "pulse2", -7);
                 break;
-            case Stars when brain.Cue == 1 && time >= KnightPatterns.StarBurstTime:
+            case Stars or Starfall or RedStars when brain.Cue == 1 && time >= KnightPatterns.StarBurstTime:
                 Play(uid, "star_explosion_close");
                 break;
-            case Swords when brain.Cue < (boss.Phase == 1 ? 6 : 8) &&
-                time >= KnightPatterns.SwordTime + brain.Cue * (boss.Phase == 1 ? 0.42f : 0.32f):
-                Play(uid, "laser", -10);
+            case RedStars when brain.Cue >= 2 && brain.Cue < 2 + KnightPatterns.RecallWaves
+                && time >= KnightPatterns.RecallTime + (brain.Cue - 2) * KnightPatterns.RecallInterval:
+                Play(uid, "pulse2", -9);
                 break;
-            case Corridor when brain.Cue == 0 && time >= 1.1f:
+            case Swords or Encircle or Volley when brain.Cue < KnightPatterns.DashCount(boss.Move) &&
+                time >= KnightPatterns.SwordTime + brain.Cue * KnightPatterns.DashInterval(boss.Move):
+                Play(uid, "laser", -9);
+                break;
+            case Corridor or Wheel when brain.Cue == 0 && time >= 1.1f:
                 Play(uid, "fallingsword_big");
                 break;
-            case Corridor when brain.Cue == 1 && time >= 6.55f:
-                Play(uid, "jump", -5, 0.8f);
-                break;
-            case Split or Cross or Flurry when brain.Cue == 0 && time >= KnightPatterns.CutTime:
-                Play(uid, "cut");
-                break;
-            case Split when brain.Cue == 1 && time >= KnightPatterns.SplitAgainTime - KnightPatterns.CutTime:
+            case Corridor or Wheel when brain.Cue == 1 && time >= KnightPatterns.SkewerTime - KnightPatterns.SkewerWarning:
                 Play(uid, "rotatingslash_line");
                 break;
-            case Split when brain.Cue == 2 && time >= KnightPatterns.SplitAgainTime:
-                Play(uid, "cut2");
+            case Corridor or Wheel when brain.Cue == 2 && time >= KnightPatterns.SkewerTime:
+                Play(uid, "fallingsword");
                 break;
-            case Cross or Flurry when brain.Cue > 0 && brain.Cue < (boss.Move == Cross ? 3 : 5):
+            case Corridor or Wheel when brain.Cue == 3 && time >= KnightPatterns.SkewerTime + 0.72f:
+                Play(uid, "jump", -5, 0.8f);
+                break;
+            case Split or Fault or Shatter when brain.Cue < KnightPatterns.TearCount(boss.Move) * 2 - 1:
                 var warning = brain.Cue % 2 == 1;
                 var swing = (brain.Cue + 1) / 2;
-                if (time < swing * KnightPatterns.SlashInterval + (warning ? 0 : KnightPatterns.CutTime))
+                if (time < swing * KnightPatterns.TearInterval(boss.Move) + (warning ? 0 : KnightPatterns.CutTime))
                     return;
-                Play(uid, warning ? "rotatingslash_line" : "cut");
+                Play(uid, warning ? "rotatingslash_line" : swing % 2 == 0 ? "cut" : "cut2");
                 break;
             case Vortex when brain.Cue == 0 && time >= 1.25f:
                 Play(uid, "pulse2");
@@ -436,27 +537,26 @@ public sealed class RoaringKnightSystem : EntitySystem
         }
     }
 
-    private void BlinkToTarget(EntityUid uid, Vector2 target, int sequence)
+    private void BlinkToTarget(EntityUid uid, EntityUid player, int sequence)
     {
-        var origin = _transform.GetMapCoordinates(uid);
-        var matrix = _transform.GetWorldMatrix(uid);
-        var targetMap = new MapCoordinates(Vector2.Transform(target, matrix), origin.MapId);
-        var grid = Transform(uid).GridUid;
+        var targetMap = _transform.GetMapCoordinates(player);
+        var grid = Transform(player).GridUid;
+        var rotation = grid is { } parent ? _transform.GetWorldRotation(parent) : Angle.Zero;
         for (var i = 0; i < 16; i++)
         {
             var angle = sequence + i * MathF.Tau / 8;
             var offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (i < 8 ? 2.8f : 1.45f);
-            var position = Vector2.Transform(target + offset, matrix);
-            var destination = new MapCoordinates(position, origin.MapId);
+            var position = targetMap.Position + rotation.RotateVec(offset);
+            var destination = new MapCoordinates(position, targetMap.MapId);
             if (grid != null && (!_map.TryFindGridAt(destination, out var landing, out _) || grid != landing))
                 continue;
 
             if (!_interaction.InRangeUnobstructed(targetMap, destination, 3f)
-                || _lookup.AnyEntitiesIntersecting(origin.MapId,
+                || _lookup.AnyEntitiesIntersecting(targetMap.MapId,
                     Box2.CenteredAround(position, new Vector2(0.9f)), LookupFlags.Static | LookupFlags.Dynamic))
                 continue;
 
-            _transform.SetWorldPosition(uid, position);
+            _transform.SetMapCoordinates(uid, destination);
             return;
         }
     }

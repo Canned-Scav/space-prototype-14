@@ -33,6 +33,12 @@
     cutDamage:
       types:
         Slash: 24
+    vortexDamage:
+      types:
+        Piercing: 18
+    finisherDamage:
+      types:
+        Slash: 32
     breachDamage:
       types:
         Slash: 1500

@@ -4,3 +4,8 @@
   id: RoaringKnightRift
   kind: source
   path: "/Textures/_ScavPrototype/Shaders/roaring_knight.swsl"
+
+- type: shader
+  id: RoaringKnightHazard
+  kind: source
+  path: "/Textures/_ScavPrototype/Shaders/roaring_knight_hazard.swsl"

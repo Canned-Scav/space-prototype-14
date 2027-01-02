@@ -13,14 +13,24 @@ public enum KnightMove : byte
     Awaken,
     Enrage,
     Stars,
+    Starfall,
+    RedStars,
     Swords,
+    Encircle,
+    Volley,
     Split,
+    Fault,
+    Shatter,
     Corridor,
+    Wheel,
     Cross,
     Flurry,
+    Barrage,
+    Pursuit,
     Blink,
     Vortex,
     Finish,
+    Blackout,
     Recover,
     Defeated,
 }
@@ -38,11 +48,18 @@ public sealed partial class RoaringKnightComponent : Component
     [AutoNetworkedField]
     public Vector2 Aim;
 
+    // Targets of overlapping waves stay fixed once their warning appears.
+    [AutoNetworkedField]
+    public Vector2[] FollowupAims = [];
+
     [AutoNetworkedField]
     public int Phase = 1;
 
     [AutoNetworkedField]
     public int Sequence;
+
+    [AutoNetworkedField]
+    public int Encounter;
 
     [AutoNetworkedField]
     public float Health = 1f;
@@ -54,7 +71,7 @@ public sealed partial class RoaringKnightComponent : Component
     public TimeSpan LastBlock;
 
     public bool Guarded => Move is KnightMove.Dormant or KnightMove.Awaken or KnightMove.Enrage or KnightMove.Blink
-        or KnightMove.Vortex or KnightMove.Finish or KnightMove.Defeated;
+        or KnightMove.Vortex or KnightMove.Finish or KnightMove.Blackout or KnightMove.Defeated;
 
     public const float WakeRange = 7f;
     public const float FightRange = 11f;

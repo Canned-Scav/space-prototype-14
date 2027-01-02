@@ -13,6 +13,10 @@ public enum KnightEffect : byte
     Tooth,
     Blade,
     Nova,
+    OrbitSword,
+    ClosingBlade,
+    Skewer,
+    ScarletShard,
 }
 
 /// <summary>
@@ -33,7 +37,7 @@ public readonly record struct KnightHazard(
     }
 }
 
-public static class KnightPatterns
+public static partial class KnightPatterns
 {
     public const float CutTime = 0.87f;
     public const float FinalCutTime = 0.81f;
@@ -43,21 +47,30 @@ public static class KnightPatterns
     public const float NovaBurstTime = 19.25f;
     public const float SwordTime = 0.85f;
     public const float SlashInterval = 1.12f;
-    public const float SplitAgainTime = 4.65f;
+    public const int BarrageSwings = 6;
+    public const float SpinStart = BarrageSwings * SlashInterval;
+    public const float SpinHit = SpinStart + CutTime;
+    public const float SpinEnd = SpinHit + 2.8f;
+    public const float BlackoutHit = 1.05f;
 
     public static float Duration(KnightMove move) => move switch
     {
         KnightMove.Awaken => 4.2f,
         KnightMove.Enrage => 2.15f,
         KnightMove.Stars => 6.35f,
-        KnightMove.Swords => 4.25f,
-        KnightMove.Split => 5.35f,
-        KnightMove.Corridor => 7.3f,
-        KnightMove.Cross => 2.55f,
-        KnightMove.Flurry => 3.7f,
+        KnightMove.Starfall => 7.2f,
+        KnightMove.RedStars => 9.65f,
+        KnightMove.Swords or KnightMove.Encircle or KnightMove.Volley =>
+            (DashCount(move) - 1) * DashInterval(move) + SwordTime + 0.8f,
+        KnightMove.Split or KnightMove.Fault or KnightMove.Shatter =>
+            (TearCount(move) - 1) * TearInterval(move) + CutTime + 1.55f,
+        KnightMove.Corridor or KnightMove.Wheel => SkewerTime + 1.12f,
+        KnightMove.Cross or KnightMove.Flurry => BarrageSwings * SlashInterval + 0.2f,
+        KnightMove.Barrage => SpinEnd + 0.35f,
         KnightMove.Blink => 1.05f,
         KnightMove.Vortex => 20.65f,
         KnightMove.Finish => 2.25f,
+        KnightMove.Blackout => BlackoutHit + 1.1f,
         KnightMove.Recover => 3.1f,
         KnightMove.Defeated => 1.35f,
         _ => float.PositiveInfinity,
@@ -98,67 +111,46 @@ public static class KnightPatterns
                 }
                 break;
 
-            case KnightMove.Swords:
-                // Blades alternate between opposite sides of the target.
-                for (var i = 0; i < (hard ? 8 : 6); i++)
-                {
-                    var age = time - SwordTime - i * (hard ? 0.32f : 0.42f);
-                    if (age is < -0.85f or > 1.15f)
-                        continue;
-                    var dir = Unit(i * MathF.PI / 2);
-                    var center = aim + dir * (Math.Max(age, 0) * 10 - 5.5f);
-                    output.Add(new(KnightEffect.Sword, center, dir, 0.64f, 0.35f, age));
-                }
+            case KnightMove.Starfall or KnightMove.RedStars:
+                StarWaves(boss, output, time, angle);
                 break;
-
-            case KnightMove.Split:
-                var axis = Unit(SplitAngle(time));
-                var normal = new Vector2(-axis.Y, axis.X);
-                var slash = time >= SplitAgainTime - CutTime ? SplitAgainTime : CutTime;
-                Cut(output, aim, axis, time - slash, 0.55f);
-                if (time >= SplitAgainTime)
-                    break;
-                // Two counter-moving rows of teeth with staggered gaps.
-                for (var side = -1; side <= 1; side += 2)
-                for (var i = -4; i <= 4; i++)
-                {
-                    var age = time - 1.1f;
-                    var along = (i * 1.95f + (side + 1) * 0.45f + 8 + Math.Max(0, age) * (8 + side * 3f)) % 16 - 8;
-                    if (MathF.Abs(along) > 7 || age < -0.6f)
-                        continue;
-                    var offset = axis * along + normal * (side * (2.1f + 0.65f * MathF.Sin(time * 4 + i)));
-                    output.Add(new(KnightEffect.Tooth, aim + offset, axis * side, 0.15f, 0.32f, age));
-                }
+            case KnightMove.Swords or KnightMove.Encircle or KnightMove.Volley:
+                SwordWaves(boss, output, time);
                 break;
-
-            case KnightMove.Corridor:
-                // Opposing banks of swords leave a moving passage.
-                // The two banks enter from the right and scroll past the player as one lane.
-                for (var i = 0; i < 32; i++)
-                {
-                    var x = 7.5f + i * 0.87f - time * 5.8f;
-                    if (MathF.Abs(x) > 8.5f)
-                        continue;
-                    var gap = MathF.Cos(i * 0.44f) * 1.35f;
-                    for (var side = -1; side <= 1; side += 2)
-                    {
-                        var pos = aim + new Vector2(x, gap + side * 3.25f);
-                        output.Add(new(KnightEffect.Blade, pos, -side * Vector2.UnitY, 1.58f, 0.45f, time - 0.85f));
-                    }
-                }
+            case KnightMove.Split or KnightMove.Fault or KnightMove.Shatter:
+                Tears(boss, output, time);
+                break;
+            case KnightMove.Corridor or KnightMove.Wheel:
+                SwordCorridor(boss, output, time);
                 break;
 
             case KnightMove.Cross:
             case KnightMove.Flurry:
-                // Pairs of red blades rotate together, lock, strike and reappear at a different angle.
-                var swing = Swing(time, boss.Move);
+                var swing = Swing(time);
                 var elapsed = time - swing * SlashInterval;
-                var rays = swing == 2 ? 3 : 2;
+                var rays = boss.Move == KnightMove.Cross
+                    ? 1 + (swing + 1) / 2
+                    : swing == 0 ? 3 : 4;
                 for (var i = 0; i < rays; i++)
                 {
                     var line = SwingAngle(boss, time) + i * MathF.PI / rays;
                     Cut(output, aim, Unit(line), elapsed - CutTime, 0.4f);
                 }
+                break;
+
+            case KnightMove.Barrage:
+                // Six separately aimed fans, then a single sustained rotating blade.
+                if (time >= SpinStart)
+                {
+                    if (time < SpinEnd)
+                        output.Add(new(KnightEffect.Cut, aim, Unit(BarrageAngle(boss, time)), 9f, 0.35f, time - SpinHit));
+                    break;
+                }
+
+                var count = time < SlashInterval ? 3 : 4;
+                var ageInSwing = time % SlashInterval - CutTime;
+                for (var i = 0; i < count; i++)
+                    Cut(output, aim, Unit(BarrageAngle(boss, time) + i * MathF.PI / count), ageInSwing, 0.32f);
                 break;
 
             case KnightMove.Vortex:
@@ -168,18 +160,27 @@ public static class KnightPatterns
             case KnightMove.Finish:
                 Cut(output, aim, Unit(angle), time - FinalCutTime, 0.92f);
                 break;
+            case KnightMove.Blackout:
+                Cut(output, aim, Vector2.UnitX, time - BlackoutHit, 0.68f);
+                break;
         }
     }
 
-    public static float SplitAngle(float time) =>
-        MathF.PI / 2 + Math.Max(0, CutTime - time) * 0.42f - Math.Clamp(time - 3.65f, 0, 1) * 0.16f;
+    public static float BarrageAngle(RoaringKnightComponent boss, float time)
+    {
+        if (time >= SpinStart)
+            return MathF.PI / 2 + (time - SpinHit) * MathF.Tau / 1.72f;
 
-    public static int Swing(float time, KnightMove move) =>
-        Math.Min((int) (time / SlashInterval), move == KnightMove.Cross ? 1 : 2);
+        var index = (int) (time / SlashInterval);
+        var remaining = Math.Max(0, CutTime - time % SlashInterval);
+        return boss.Sequence * 0.73f + index * 0.39f + remaining * remaining * (index % 2 == 0 ? 1 : -1);
+    }
+
+    public static int Swing(float time) => Math.Min((int) (time / SlashInterval), BarrageSwings - 1);
 
     public static float SwingAngle(RoaringKnightComponent boss, float time)
     {
-        var swing = Swing(time, boss.Move);
+        var swing = Swing(time);
         var remaining = Math.Max(0, CutTime - (time - swing * SlashInterval));
         return boss.Sequence * 0.73f + swing * 0.92f + remaining * remaining * (swing % 2 == 0 ? 1 : -1);
     }

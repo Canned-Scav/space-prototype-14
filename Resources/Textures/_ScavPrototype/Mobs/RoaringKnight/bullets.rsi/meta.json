@@ -39,6 +39,15 @@
     },
     {
       "name": "other"
+    },
+    {
+      "name": "hollow"
+    },
+    {
+      "name": "pierce"
+    },
+    {
+      "name": "twin"
     }
   ]
 }

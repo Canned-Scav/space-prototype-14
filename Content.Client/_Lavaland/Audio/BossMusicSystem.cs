@@ -32,6 +32,14 @@ public sealed class BossMusicSystem : SharedBossMusicSystem
     private BossMusicPrototype? _musicProto;
     public string? ActiveMusicId => _musicProto?.ID; // _ScavPrototype
 
+    // _ScavPrototype - resume the Knight's loop when it catches up with the player.
+    public float ActiveMusicPosition
+    {
+        get => _bossMusicStream?.Comp?.PlaybackPosition ?? 0f;
+        set => _audio.SetPlaybackPosition(_bossMusicStream, value);
+    }
+    // _ScavPrototype end
+
     // Need how much volume to change per tick and just remove it when it drops below "0"
     private readonly Dictionary<EntityUid, float> _fadingOut = new();
 

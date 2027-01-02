@@ -26,6 +26,8 @@ public sealed class RoaringKnightSystem : EntitySystem
     [Dependency] private readonly BossMusicSystem _music = default!;
 
     private const string MusicId = "RoaringKnight";
+    private (EntityUid Player, NetEntity Knight, int Encounter)? _musicOwner;
+    private float _resumePosition;
     public EntityUid? ActiveKnight { get; private set; }
 
     public override void Initialize()
@@ -34,7 +36,7 @@ public sealed class RoaringKnightSystem : EntitySystem
         var distortion = new RoaringKnightDistortion(this, _player, EntityManager, _sprite, _transform, _timing, _prototypes);
         _overlays.AddOverlay(distortion);
         SubscribeNetworkEvent<KnightImpactEvent>(distortion.OnImpact);
-        _overlays.AddOverlay(new RoaringKnightOverlay(EntityManager, _sprite, _transform, _timing, _prototypes));
+        _overlays.AddOverlay(new RoaringKnightOverlay(EntityManager, _sprite, _transform, _timing, _prototypes, _player));
     }
 
     public override void Shutdown()
@@ -69,10 +71,40 @@ public sealed class RoaringKnightSystem : EntitySystem
             ActiveKnight = uid;
         }
 
-        if (ActiveKnight != null && _music.ActiveMusicId == null)
-            _music.StartBossMusic(MusicId);
-        else if (ActiveKnight == null && _music.ActiveMusicId == MusicId)
-            _music.EndAllMusic();
+        UpdateMusic();
+    }
+
+    private void UpdateMusic()
+    {
+        // NetEntity survives leaving PVS. A new encounter with the same knight starts at zero.
+        if (_player.LocalEntity is not { } player || !_mobs.IsAlive(player))
+            _musicOwner = null;
+
+        if (_music.ActiveMusicId == MusicId)
+            _resumePosition = _music.ActiveMusicPosition;
+
+        if (ActiveKnight is not { } knight || _player.LocalEntity is not { } listener)
+        {
+            if (_music.ActiveMusicId == MusicId)
+                _music.EndAllMusic();
+            return;
+        }
+
+        var owner = (listener, GetNetEntity(knight), Comp<RoaringKnightComponent>(knight).Encounter);
+        if (_musicOwner != owner)
+        {
+            _musicOwner = owner;
+            _resumePosition = 0;
+            if (_music.ActiveMusicId == MusicId)
+                _music.ActiveMusicPosition = 0;
+        }
+
+        if (_music.ActiveMusicId != null)
+            return;
+
+        _music.StartBossMusic(MusicId);
+        if (_resumePosition > 0 && _music.ActiveMusicId == MusicId)
+            _music.ActiveMusicPosition = _resumePosition;
     }
 
     private void Animate(Entity<SpriteComponent?> sprite, RoaringKnightComponent boss)
@@ -83,9 +115,13 @@ public sealed class RoaringKnightSystem : EntitySystem
             Dormant => "dormant",
             Awaken => "awaken",
             Enrage => "rage",
-            Stars or Swords or Corridor => "point",
-            Split or Cross => "slash",
-            Flurry => "flurry",
+            Stars or Starfall or RedStars => "point",
+            Swords or Encircle or Volley => "idle",
+            Corridor or Wheel => "vault",
+            Split or Fault or Shatter or Cross => "slash",
+            Flurry or Barrage => "flurry",
+            Blackout => "slash",
+            Pursuit => "glow",
             Blink => "blink",
             Vortex when time < 1.3f => "glow",
             Vortex when time < KnightPatterns.VortexRoarTime - 0.62f => "finish",
@@ -103,10 +139,11 @@ public sealed class RoaringKnightSystem : EntitySystem
             Vortex when state == "finish" => 0.1f, // Front-facing pose with arms open.
             Vortex when state == "front" => time - (KnightPatterns.VortexRoarTime - 0.62f),
             Finish => time + 1.18f - KnightPatterns.FinalCutTime,
-            Cross or Flurry => time - KnightPatterns.Swing(time, boss.Move) * KnightPatterns.SlashInterval,
-            Split when time >= KnightPatterns.SplitAgainTime - KnightPatterns.CutTime =>
-                time - KnightPatterns.SplitAgainTime + KnightPatterns.CutTime,
-            Split => Math.Min(time, 1.5f),
+            Blackout => time + KnightPatterns.CutTime - KnightPatterns.BlackoutHit,
+            Barrage when time >= KnightPatterns.SpinHit => KnightPatterns.CutTime + (time - KnightPatterns.SpinHit) % 0.3f,
+            Barrage => time % KnightPatterns.SlashInterval,
+            Cross or Flurry => time - KnightPatterns.Swing(time) * KnightPatterns.SlashInterval,
+            Split or Fault or Shatter => Math.Min(time % KnightPatterns.TearInterval(boss.Move), 1.5f),
             _ => time,
         };
 
@@ -125,7 +162,16 @@ public sealed class RoaringKnightSystem : EntitySystem
             3 => Color.DeepSkyBlue,
             _ => Color.MediumPurple,
         };
-        var spread = boss.Move is Blink or Flurry or Vortex ? 0.32f : 0.14f + 0.045f * (boss.Phase - 1);
+        var spread = boss.Move switch
+        {
+            Blink or Flurry or Barrage => 0.32f,
+            Vortex or Finish => 0.06f,
+            _ => 0.14f + 0.045f * (boss.Phase - 1),
+        };
+        // The vault leaves a faint, targetable afterimage until the last swords fly past.
+        var vault = boss.Move is Corridor or Wheel
+            ? Math.Clamp(Math.Min(time - 0.3f, KnightPatterns.Duration(boss.Move) - time) * 2, 0, 1)
+            : 0f;
         var rotation = _transform.GetWorldRotation(sprite.Owner) + _eye.CurrentEye.Rotation;
         var facing = rotation.RotateVec(boss.Aim).X > 0 ? -1f : 1f;
         for (var layer = 0; layer < 3; layer++)
@@ -135,8 +181,8 @@ public sealed class RoaringKnightSystem : EntitySystem
             _sprite.LayerSetRsiState(sprite, layer, state);
             _sprite.LayerSetScale(sprite, layer, new Vector2(facing, 1));
             _sprite.LayerSetAutoAnimated(sprite, layer, false);
-            if (layer < 2)
-                _sprite.LayerSetColor(sprite, layer, aura.WithAlpha(layer == 0 ? 0.24f : 0.55f));
+            var color = layer == 2 ? Color.White : aura.WithAlpha(layer == 0 ? 0.24f : 0.55f);
+            _sprite.LayerSetColor(sprite, layer, color.WithAlpha(color.A * (1 - 0.84f * vault)));
 
             if (state is not ("idle" or "block" or "recoil"))
                 _sprite.LayerSetAnimationTime(sprite, layer, state switch
@@ -150,6 +196,7 @@ public sealed class RoaringKnightSystem : EntitySystem
 
             var offset = new Vector2(facing * lag * spread * (1.3f + 0.35f * MathF.Sin(wave)),
                 0.12f + MathF.Sin(wave - lag * 0.45f) * 0.085f);
+            offset.Y += vault * (1 - vault) * (4.4f + 0.72f * lag);
             if (boss.Move == Finish && time > 1.38f)
             {
                 var lift = Math.Clamp((time - 1.38f - lag * 0.055f) * 2, 0, 1);

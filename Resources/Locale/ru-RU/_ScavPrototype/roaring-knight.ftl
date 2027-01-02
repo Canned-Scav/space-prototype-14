@@ -7,3 +7,4 @@ ent-RoaringKnightShadowCrystal = теневой кристалл
 roaring-knight-enrage = II · Рыцарь вскидывает клинок!
 roaring-knight-vortex = III · Рокот заглушает всё вокруг!
 roaring-knight-open = Рыцарь открылся! Бейте!
+roaring-knight-pursuit = Рокот приближается.

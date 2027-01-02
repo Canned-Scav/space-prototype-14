@@ -8,6 +8,7 @@
   - "cut.ogg"
   - "cut2.ogg"
   - "drawpower.ogg"
+  - "fallingsword.ogg"
   - "fallingsword_big.ogg"
   - "hurt.ogg"
   - "hurtb.ogg"
@@ -28,3 +29,9 @@
   license: "LicenseRef-DELTARUNE"
   copyright: "DELTARUNE, Toby Fox. All rights reserved. Converted from the supplied Black Knife MP3 and Chapter 3 sound effects."
   source: "https://deltarune.com/"
+
+- files:
+  - "sweep.ogg"
+  license: "LicenseRef-DELTARUNE"
+  copyright: "DELTARUNE, Toby Fox. Sword strike from the supplied Chapter 3 battle recording, 07:44.3. All rights reserved."
+  source: "https://www.youtube.com/watch?v=Xa7-FeBuPkA"
