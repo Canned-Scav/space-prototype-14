@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Sample the rendered station and the original smoke sprite. Pixel coordinates
+// keep the tear aligned with the attack on a moving or rotating grid.
+light_mode unshaded;
+uniform sampler2D SCREEN_TEXTURE;
+uniform highp vec2 knight;
+uniform highp vec2 victim;
+uniform highp vec2 seam;
+uniform highp vec2 axis;
+uniform highp float pixels;
+uniform highp float elapsed;
+uniform highp float impact;
+uniform highp float shear;
+uniform highp float opening;
+uniform highp float veil;
+uniform highp vec3 tint;
+
+void fragment() {
+    highp vec2 point = FRAGCOORD.xy;
+    highp vec2 offset = (point - knight) / pixels;
+    highp vec2 normal = vec2(-axis.y, axis.x);
+    highp float side = dot(point - seam, normal) / pixels;
+    highp float edge = abs(side) - opening;
+    highp float outside = smoothstep(-0.02, 0.02, edge);
+    highp float shift = sign(side) * shear * outside;
+    highp float nearPlayer = 1.0 - smoothstep(0.48, 0.96, length(point - victim) / pixels);
+    highp float localHit = impact * nearPlayer;
+    highp float row = floor(point.y / 3.0);
+    highp float jitter = sin(1.7 * row + elapsed * 71.0);
+    highp vec2 sampleAt = point + shift * pixels * (axis * 0.38 - normal * 0.12);
+    sampleAt.x += pixels * (0.18 * localHit * jitter + 0.045 * veil * sin(offset.y * 6.0 + elapsed * 6.0));
+
+    highp vec2 uv = clamp(sampleAt * SCREEN_PIXEL_SIZE, vec2(0.0), vec2(1.0));
+    highp vec3 world = zTextureSpec(SCREEN_TEXTURE, uv).rgb;
+    highp vec2 fringe = vec2((localHit * 0.23 + veil * 0.025) * pixels * SCREEN_PIXEL_SIZE.x, 0.0);
+    world.r = zTextureSpec(SCREEN_TEXTURE, uv + fringe).r;
+    world.b = zTextureSpec(SCREEN_TEXTURE, uv - fringe).b;
+    highp vec3 original = zTextureSpec(SCREEN_TEXTURE, point * SCREEN_PIXEL_SIZE).rgb;
+
+    // Echo the actual silhouettes away from the caster during the roar.
+    highp vec2 ray = (point - knight) * SCREEN_PIXEL_SIZE;
+    highp vec3 echo = zTextureSpec(SCREEN_TEXTURE, uv - ray * 0.07).rgb;
+    echo += zTextureSpec(SCREEN_TEXTURE, uv - ray * 0.14).rgb;
+    echo += zTextureSpec(SCREEN_TEXTURE, uv - ray * 0.21).rgb;
+    highp float smoke = zTexture(UV).b;
+    highp float shade = veil * mix(1.0, outside, shear);
+    highp float intensity = (2.5 * smoke + 0.15) / (1.0 + 0.18 * dot(offset, offset));
+    world = world * (1.0 - 0.52 * shade) + shade * tint * (echo * 0.1 + intensity);
+    // Keep dark uniforms and the actual player position readable through the haze.
+    highp vec3 silhouette = max(original, sqrt(original) * 0.8);
+    world = mix(world, silhouette, nearPlayer * max(0.92 * veil, 0.4 * impact));
+    world = mix(world, original, 0.24 * localHit);
+    world.r += localHit * 0.5;
+    world = mix(world, original * 0.52, (1.0 - outside) * shear);
+    world.r += shear * exp(-abs(edge) * 7.5) * 0.95 * outside;
+    COLOR = vec4(world, 1.0);
+}

@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+- type: bossMusic
+  id: RoaringKnight
+  fade: true
+  fadeInTime: 1
+  fadeOutTime: 1.5
+  sound:
+    path: /Audio/_ScavPrototype/RoaringKnight/black_knife.ogg
+    params:
+      volume: -1
+
+- type: damageModifierSet
+  id: RoaringKnightArmor
+  coefficients:
+    Piercing: 0.55
+    Heat: 0.65
+    Shock: 0.65
+    Blunt: 0.85
+    Slash: 0.9
+
+# Only spawned explicitly by an administrator. No map, event or fauna spawn tables.
+- type: entity
+  id: MobRoaringKnight
+  name: the Roaring Knight
+  description: A white outline trembles at the edge of a bottomless silhouette.
+  components:
+  - type: RoaringKnight
+  - type: RoaringKnightBrain
+    projectileDamage:
+      types:
+        Piercing: 14
+    cutDamage:
+      types:
+        Slash: 24
+    breachDamage:
+      types:
+        Slash: 1500
+    reward: RoaringKnightShadowCrystal
+  - type: Sprite
+    noRot: true
+    drawdepth: Mobs
+    sprite: _ScavPrototype/Mobs/RoaringKnight/knight.rsi
+    layers:
+    - state: dormant
+      shader: unshaded
+      color: "#b69df330"
+    - state: dormant
+      shader: unshaded
+      color: "#ece4ff68"
+    - state: dormant
+      shader: unshaded
+  - type: PointLight
+    color: "#bb83ff"
+    radius: 4
+    energy: 1.1
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Appearance
+  - type: Physics
+    bodyType: KinematicController
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeCircle
+          radius: 0.5
+        density: 10000
+        mask:
+        - MobMask
+        layer:
+        - MobLayer
+  - type: LagCompensation
+  - type: RequireProjectileTarget
+    active: false
+  - type: MobState
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      2100: Dead
+  - type: Damageable
+    damageContainer: Inorganic
+    damageModifierSet: RoaringKnightArmor
+    healthBarThreshold: 2100
+  - type: NoSlip
+
+- type: entity
+  id: RoaringKnightGash
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    noRot: true
+    drawdepth: Effects
+    sprite: _ScavPrototype/Mobs/RoaringKnight/impact.rsi
+    scale: 0.65, 0.65
+    layers:
+    - state: gash
+      shader: unshaded
+  - type: TimedDespawn
+    lifetime: 0.22
+
+- type: entity
+  parent: ShardCrystalBlack
+  id: RoaringKnightShadowCrystal
+  name: shadow crystal
+  description: A splinter of the Knight's blade. For a moment, you can see straight through your hand.

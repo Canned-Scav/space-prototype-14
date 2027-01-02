@@ -30,6 +30,7 @@ public sealed class BossMusicSystem : SharedBossMusicSystem
     private static float _volumeSlider;
     private Entity<AudioComponent?>? _bossMusicStream;
     private BossMusicPrototype? _musicProto;
+    public string? ActiveMusicId => _musicProto?.ID; // _ScavPrototype
 
     // Need how much volume to change per tick and just remove it when it drops below "0"
     private readonly Dictionary<EntityUid, float> _fadingOut = new();

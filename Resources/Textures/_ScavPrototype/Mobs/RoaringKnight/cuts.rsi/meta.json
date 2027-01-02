@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "license": "LicenseRef-DELTARUNE",
+  "copyright": "DELTARUNE by Toby Fox. Frames extracted from the supplied Roaring Knight sprite sheet by FlurpNurp. All rights reserved.",
+  "size": {
+    "x": 250,
+    "y": 48
+  },
+  "states": [
+    {
+      "name": "mark"
+    },
+    {
+      "name": "line"
+    },
+    {
+      "name": "shine"
+    },
+    {
+      "name": "double"
+    },
+    {
+      "name": "cut0"
+    },
+    {
+      "name": "cut1"
+    },
+    {
+      "name": "cut2"
+    },
+    {
+      "name": "cut3"
+    }
+  ]
+}
